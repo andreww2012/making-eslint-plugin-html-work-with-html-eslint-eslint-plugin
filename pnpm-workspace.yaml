@@ -1,0 +1,5 @@
+patchedDependencies:
+  '@html-eslint/eslint-plugin': patches/@html-eslint__eslint-plugin.patch
+  eslint-plugin-html: patches/eslint-plugin-html.patch
+
+trustPolicy: no-downgrade
