@@ -1,23 +1,81 @@
 diff --git a/src/verifyWithFlatConfigPatch.js b/src/verifyWithFlatConfigPatch.js
-index 8757a7a26fba9f1fe073d171a8ab397f67b673c6..ee7f9e3ade257efa155ef1ddce6ce70d4e0dfedf 100644
+index a508c3d977b2748d2d69f7de4ff11ec48ccc0478..dde6258df8ef733702cda56920fb03924d6b7dde 100644
 --- a/src/verifyWithFlatConfigPatch.js
 +++ b/src/verifyWithFlatConfigPatch.js
-@@ -146,9 +146,6 @@ function findExternalHtmlPluginName(config) {
+@@ -12,11 +12,11 @@ module.exports = { createVerifyWithFlatConfigPatch }
+ 
+ function createVerifyWithFlatConfigPatch(eslintModule, verifyWithFlatConfig) {
+   return function (textOrSourceCode, providedConfig, providedOptions) {
+-    const callOriginalVerify = () =>
++    const callOriginalVerify = (configOverride = null) =>
+       verifyWithFlatConfig.call(
+         this,
+         textOrSourceCode,
+-        providedConfig,
++        configOverride || providedConfig,
+         providedOptions
+       )
+ 
+@@ -130,44 +130,42 @@ function tryRequire(name) {
+   }
+ }
+ 
+-function findExternalHtmlPluginName(config) {
+-  if (!config.languageOptions || !config.languageOptions.parser) {
+-    return
+-  }
++function findExternalHtmlPluginAndParser(config) {
+   for (const { parser, plugin } of externalHtmlPlugins) {
+-    let parserModule = tryRequire(parser)
+-    if (config.languageOptions.parser === parserModule) {
+-      const pluginModule = tryRequire(plugin)
+-      for (const [name, plugin] of Object.entries(config.plugins)) {
+-        if (plugin === pluginModule) {
+-          return name
+-        }
++    const parserModule = tryRequire(parser)
++    const pluginModule = tryRequire(plugin)
++    for (const [name, plugin] of Object.entries(config.plugins)) {
++      if (plugin !== pluginModule) {
++        continue;
+       }
++      return [name, config?.languageOptions?.parser === parserModule]
+     }
+   }
++  return ['', false];
+ }
  
  function verifyExternalHtmlPlugin(eslintModule, config, callOriginalVerify) {
-   const htmlPluginName = findExternalHtmlPluginName(config)
+-  const htmlPluginName = findExternalHtmlPluginName(config)
 -  if (!htmlPluginName) {
 -    return [[], config]
 -  }
++  const [htmlPluginName, foundParser] = findExternalHtmlPluginAndParser(config)
  
-   const rules = {}
+-  const rules = {}
++  const nonHtmlRules = {}
++  const htmlRules = {}
    for (const name in config.rules) {
-@@ -164,7 +161,8 @@ function verifyExternalHtmlPlugin(eslintModule, config, callOriginalVerify) {
+-    if (!name.startsWith(htmlPluginName + "/")) {
+-      rules[name] = config.rules[name]
+-    }
++    (name.startsWith(htmlPluginName + "/") ? htmlRules : nonHtmlRules)[name] = config.rules[name]
+   }
+ 
+   return [
+-    callOriginalVerify(),
++    foundParser ? callOriginalVerify() : callOriginalVerify(
++      createNewConfig(config, {
++        rules: htmlRules,
++      }),
++    ),
+     createNewConfig(config, {
+       languageOptions: {
          ...config.languageOptions,
          parser: eslintModule.require("espree"),
        },
 -      rules,
-+      ...(htmlPluginName && {rules}),
++      ...(foundParser && {rules: nonHtmlRules}),
 +      language: eslintModule.require('../languages/js'),
      }),
    ]

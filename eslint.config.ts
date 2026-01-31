@@ -1,5 +1,6 @@
 import {defineConfig} from 'eslint/config';
 import eslintPluginHtml from '@html-eslint/eslint-plugin';
+// import eslintParserHtml from '@html-eslint/parser';
 // @ts-expect-error no types
 import eslintPluginInlineScripts from 'eslint-plugin-html';
 
@@ -17,6 +18,7 @@ export default defineConfig([
       'html/lowercase': 2,
     },
     languageOptions: {
+      // parser: eslintParserHtml,
       parserOptions: {},
     },
   },
